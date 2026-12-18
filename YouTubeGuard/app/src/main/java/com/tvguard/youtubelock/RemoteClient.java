@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Lightweight LAN HTTP & UDP discovery client for the TrueNAS YouTube Guard WebApp. */
+/** Lightweight HTTP & LAN UDP discovery client for the YouTube Guard WebApp. */
 final class RemoteClient {
     static final int DEFAULT_HTTP_PORT = 8765;
     static final int DISCOVERY_UDP_PORT = 8766;
@@ -157,7 +157,7 @@ final class RemoteClient {
                     JSONObject obj = new JSONObject(body);
                     if (!"youtube-guard-web".equals(obj.optString("service"))) continue;
                     int port = obj.optInt("port", DEFAULT_HTTP_PORT);
-                    String name = obj.optString("name", "TrueNAS YouTube Guard");
+                    String name = obj.optString("name", "YouTube Guard WebApp");
                     String host = pkt.getAddress().getHostAddress();
                     String url = String.format(Locale.US, "http://%s:%d", host, port);
                     found.put(url, new DiscoveredServer(name, url));

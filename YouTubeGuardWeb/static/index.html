@@ -324,7 +324,7 @@
     const state = {
       authenticated: false,
       needsSetup: false,
-      serverName: "TrueNAS YouTube Guard",
+      serverName: "YouTube Guard WebApp",
       pollTimer: null,
       lastSnapshot: null,
       notifiedLockedIds: new Set(),
@@ -523,13 +523,13 @@
       if (!data.tvs.length) {
         const pairHint = location.protocol === "https:"
           ? `enter <code>${esc(location.origin)}</code>`
-          : `click <strong>Find TrueNAS Server</strong> (or enter this server's IP and port <code>${esc(location.port || "8765")}</code>)`;
+          : `click <strong>Find Local WebApp</strong> (or enter this server's IP and port <code>${esc(location.port || "8765")}</code>)`;
         $("tvsSection").innerHTML = `
           <div class="card">
             <strong>No TVs paired yet</strong>
             <p class="subtitle" style="margin:8px 0 0;">
               Open <strong>YouTube Guard</strong> on your Android TV &rarr; click
-              <strong>Connect TrueNAS WebApp</strong> &rarr; ${pairHint}.
+              <strong>Connect WebApp</strong> &rarr; ${pairHint}.
               The TV's pairing code will appear right here.
             </p>
           </div>`;

@@ -1,4 +1,4 @@
-# YouTube Guard WebApp (TrueNAS)
+# YouTube Guard WebApp
 
 Remote approval portal for the **YouTube Guard** Android TV app (`YouTubeGuard/`).  
 When the 30-minute YouTube timer expires on the TV, you can approve more time (`+30m`, `+15m`, `+60m`), deny/close YouTube, lock it immediately, or pause protection right from your phone or laptop browser — without typing a PIN on the TV.
@@ -7,9 +7,9 @@ When the 30-minute YouTube timer expires on the TV, you can approve more time (`
 
 - **Zero external dependencies**: pure Python 3 standard library (`server.py` + `static/index.html`).
 - **Parent-protected WebApp**: first-visit password setup (or `YTG_PASSWORD` env var), PBKDF2-HMAC-SHA256 hashing, `HttpOnly` session cookies, brute-force rate limiting.
-- **Easy TV pairing**: LAN UDP auto-discovery (`8766/udp`) or manual IP entry (`8765/tcp`), approved via a 6-digit pairing code in the WebApp.
+- **Easy TV pairing**: enter your WebApp URL (`https://<your-app>.vercel.app`) or use LAN UDP auto-discovery (`8766/udp`), approved via a 6-digit pairing code in the WebApp.
 - **Fast remote unlock**: TV polls every 1.5s while the prompt is visible and every 3s while locked, so clicking **Approve** unlocks YouTube within ~1–2 seconds.
-- **Fallback safe**: Local TV PIN still works anytime if TrueNAS is offline.
+- **Fallback safe**: Local TV PIN still works anytime if the WebApp is offline.
 
 ---
 
@@ -20,8 +20,8 @@ Deploy `YouTubeGuardWeb` to Vercel so you can approve/lock YouTube from any netw
 1. Import this GitHub repository in **Vercel -> Add New -> Project**.
 2. Set **Root Directory** to `YouTubeGuardWeb`.
 3. In the Vercel project's **Storage** tab, add **Upstash Redis** (or Vercel KV) so paired TVs, sessions, and passwords persist across serverless requests (`KV_REST_API_URL` & `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` are detected automatically).
-4. Optional environment variables: `YTG_SERVER_NAME` (default `YouTube Guard Cloud`), `YTG_PASSWORD`.
-5. Deploy! On your Android TV in **YouTube Guard -> Connect TrueNAS WebApp**, enter your `https://<your-project>.vercel.app` URL directly (no LAN discovery needed).
+4. Optional environment variables: `YTG_SERVER_NAME` (default `YouTube Guard WebApp`), `YTG_PASSWORD`.
+5. Deploy! On your Android TV in **YouTube Guard -> Connect WebApp (Remote Approve)**, enter your `https://<your-project>.vercel.app` URL directly (no LAN discovery needed).
 
 ### Automatic CI/CD Deployment (GitHub Actions -> Vercel)
 
@@ -36,27 +36,26 @@ This repository includes `.github/workflows/deploy-youtube-guard-web.yml`, which
 
 ---
 
-## Deploying on TrueNAS
+## Self-Hosting with Docker or Python
 
-### Option A: TrueNAS SCALE (Docker Compose / Custom App)
+### Option A: Docker Compose
 
-1. Copy the `YouTubeGuardWeb` folder to your TrueNAS dataset, e.g.:
+1. Copy the `YouTubeGuardWeb` folder to your server, e.g.:
    ```bash
-   /mnt/tank/apps/youtube-guard-web
+   /opt/youtube-guard-web
    ```
    and create a persistent data directory:
    ```bash
-   mkdir -p /mnt/tank/apps/youtube-guard-web/data
+   mkdir -p /opt/youtube-guard-web/data
    ```
 2. **Using Docker Compose / Dockge / Portainer / CLI**:
    ```bash
-   cd /mnt/tank/apps/youtube-guard-web
+   cd /opt/youtube-guard-web
    docker compose up -d --build
    ```
-   - Or in **TrueNAS SCALE Apps -> Discover Apps -> Custom App** (or **Install via YAML**): paste `docker-compose.yml` (pointing `build: .` to your built image or running `docker build -t youtube-guard-web:latest .` first and using `image: youtube-guard-web:latest`).
-3. Open `http://<truenas-ip>:8765` in your phone/PC browser and create your parent password.
+3. Open `http://<server-ip>:8765` in your phone/PC browser and create your parent password.
 
-### Option B: TrueNAS CORE (Jail) or Any Linux/Mac/Windows Host
+### Option B: Any Linux / Mac / Windows Host
 
 Python 3.10+ is all you need (no `pip install` required):
 
@@ -71,7 +70,7 @@ Environment variables:
 | `YTG_PORT` | `8765` | WebApp HTTP port |
 | `YTG_DISCOVERY_PORT` | `8766` | LAN UDP discovery port (`0` to disable) |
 | `YTG_DATA_DIR` | `./data` | Where `state.json` (paired TVs, password hash, history) is stored |
-| `YTG_SERVER_NAME` | `TrueNAS YouTube Guard` | Title shown in WebApp and TV discovery |
+| `YTG_SERVER_NAME` | `YouTube Guard WebApp` | Title shown in WebApp and TV discovery |
 | `YTG_PASSWORD` | *(unset)* | Optional initial parent password (if unset, you set it in browser on first visit) |
 | `YTG_SESSION_DAYS` | `30` | How many days your browser stays signed in |
 
@@ -84,8 +83,8 @@ Environment variables:
    adb install -r YouTubeGuard/app/build/outputs/apk/release/app-release.apk
    ```
 2. Open **YouTube Guard** on the TV and enter your TV PIN.
-3. Click **Connect TrueNAS WebApp (Remote Approve)**.
-4. Click **Find TrueNAS Server on Wi-Fi (Auto-Discover)** (or enter your TrueNAS IP, e.g. `192.168.1.50`).
+3. Click **Connect WebApp (Remote Approve)**.
+4. Enter your Vercel WebApp URL (`https://<your-project>.vercel.app`), or click **Find Local WebApp on Wi-Fi (Auto-Discover)** for a local server.
 5. A **6-digit Pair Code** appears on the TV.
-6. Open `http://<truenas-ip>:8765` on your phone/PC and click **Pair TV**.
+6. Open your WebApp URL on your phone/PC and click **Pair TV**.
 7. Done! Next time the 30-minute timer triggers, tap **Approve +30m** from the WebApp.

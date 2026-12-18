@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
  * Foreground watchdog service that monitors active foreground apps using UsageStatsManager,
  * counts active watch time for watched apps (YouTube / SmartTube), launches PinPromptActivity
  * whenever the configured limit (default 30 min) is reached or the app is reopened while locked,
- * and syncs approval state with the TrueNAS YouTube Guard WebApp when paired.
+ * and syncs approval state with the YouTube Guard WebApp when paired.
  */
 public class WatchdogService extends Service {
     private static final String TAG = "YouTubeGuard.Watchdog";

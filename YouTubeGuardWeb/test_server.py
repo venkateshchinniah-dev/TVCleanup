@@ -57,7 +57,7 @@ class YouTubeGuardWebTests(unittest.TestCase):
             port=0,
             discovery_port=0,
             data_dir=self.data_dir,
-            server_name="Test TrueNAS",
+            server_name="Test WebApp",
         )
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
@@ -298,7 +298,7 @@ class YouTubeGuardWebTests(unittest.TestCase):
         udp_port = sock.getsockname()[1]
         sock.close()
 
-        responder = server.DiscoveryResponder(udp_port, 8765, "Home TrueNAS")
+        responder = server.DiscoveryResponder(udp_port, 8765, "Home WebApp")
         responder.start()
         try:
             probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -309,13 +309,13 @@ class YouTubeGuardWebTests(unittest.TestCase):
             obj = json.loads(data.decode("utf-8"))
             self.assertEqual(obj["service"], "youtube-guard-web")
             self.assertEqual(obj["port"], 8765)
-            self.assertEqual(obj["name"], "Home TrueNAS")
+            self.assertEqual(obj["name"], "Home WebApp")
         finally:
             responder.stop()
 
     def test_persistence_across_restart(self) -> None:
         self.store.ensure_env_password("boot-pass")
-        reloaded = server.GuardStateStore(self.data_dir, "Test TrueNAS")
+        reloaded = server.GuardStateStore(self.data_dir, "Test WebApp")
         self.assertFalse(reloaded.needs_setup())
         code, _, _ = reloaded.login("boot-pass", "127.0.0.1")
         self.assertEqual(code, 200)

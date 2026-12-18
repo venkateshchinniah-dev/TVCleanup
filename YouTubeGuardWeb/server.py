@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-YouTube Guard WebApp Server for TrueNAS (SCALE / CORE) and Linux/Windows hosts.
+YouTube Guard WebApp Server (Vercel serverless, Docker, and local hosts).
 
 Zero external dependencies (Python 3 standard library only):
 - Serves mobile-friendly parent approval WebApp on HTTP (default port 8765)
@@ -38,7 +38,7 @@ DEFAULT_DATA_DIR = Path(
 )
 DEFAULT_SERVER_NAME = (
     os.environ.get("YTG_SERVER_NAME")
-    or ("YouTube Guard Cloud" if IS_VERCEL else "TrueNAS YouTube Guard")
+    or "YouTube Guard WebApp"
 )
 DEFAULT_REDIS_KEY = os.environ.get("YTG_STATE_KEY", "ytg:state:v1")
 SESSION_DAYS = max(1, int(os.environ.get("YTG_SESSION_DAYS", "30")))
@@ -612,7 +612,7 @@ def make_handler(store: GuardStateStore):
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt: str, *args: Any) -> None:
-            # Keep TrueNAS container logs clean; only print concise warnings/startup
+            # Keep server logs clean; only print concise warnings/startup
             return
 
         def _client_ip(self) -> str:
@@ -848,7 +848,7 @@ def make_handler(store: GuardStateStore):
 
 
 class DiscoveryResponder(threading.Thread):
-    """Replies to LAN UDP YTG_DISCOVER_V1 probes so the TV finds TrueNAS automatically."""
+    """Replies to LAN UDP YTG_DISCOVER_V1 probes so the TV finds the local WebApp automatically."""
 
     def __init__(self, udp_port: int, http_port: int, server_name: str) -> None:
         super().__init__(daemon=True)

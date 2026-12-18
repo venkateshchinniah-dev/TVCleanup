@@ -12,7 +12,7 @@ services:
     environment:
       YTG_PORT: "8765"
       YTG_DISCOVERY_PORT: "8766"
-      YTG_SERVER_NAME: "TrueNAS YouTube Guard"
+      YTG_SERVER_NAME: "YouTube Guard WebApp"
       YTG_DATA_DIR: "/data"
       # Optional: pre-set the WebApp login password (otherwise set it in browser on first visit)
       # YTG_PASSWORD: "changeme"

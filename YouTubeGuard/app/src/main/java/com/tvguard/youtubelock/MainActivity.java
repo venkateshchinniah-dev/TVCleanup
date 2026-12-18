@@ -498,20 +498,20 @@ public class MainActivity extends Activity {
             });
         }
 
-        // Remote WebApp Approval (TrueNAS)
+        // Remote WebApp Approval
         LinearLayout webRow = makeRow(container);
         if (store.isRemotePaired()) {
-            TextView webCfgBtn = addRowButton(webRow, "TrueNAS WebApp: Connected", UiHelper.COLOR_OK);
+            TextView webCfgBtn = addRowButton(webRow, "WebApp: Connected", UiHelper.COLOR_OK);
             webCfgBtn.setOnClickListener(v -> showWebAppSetup());
 
             TextView syncBtn = addRowButton(webRow, "Sync Now", UiHelper.COLOR_BTN);
             syncBtn.setOnClickListener(v -> {
                 WatchdogService.syncNow(this);
-                Toast.makeText(this, "Syncing with TrueNAS WebApp...", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Syncing with WebApp...", Toast.LENGTH_SHORT).show();
                 handler.postDelayed(this::updateDashboardLabels, 1000L);
             });
         } else {
-            TextView webCfgBtn = addRowButton(webRow, "Connect TrueNAS WebApp (Remote Approve)", 0xFF1E3A5F);
+            TextView webCfgBtn = addRowButton(webRow, "Connect WebApp (Remote Approve)", 0xFF1E3A5F);
             webCfgBtn.setOnClickListener(v -> showWebAppSetup());
         }
 
@@ -657,11 +657,11 @@ public class MainActivity extends Activity {
         container.setPadding(pad, UiHelper.dp(this, 24), pad, UiHelper.dp(this, 32));
 
         TextView header = UiHelper.label(this, 24, Color.WHITE, true);
-        header.setText("TrueNAS WebApp Setup");
+        header.setText("WebApp Setup");
         container.addView(header);
 
         TextView sub = UiHelper.label(this, 14, UiHelper.COLOR_TEXT_MUTED, false);
-        sub.setText("Pair this TV with your TrueNAS server so you can approve unlocks from your phone or PC.");
+        sub.setText("Pair this TV with your WebApp so you can approve unlocks from your phone or PC.");
         sub.setPadding(0, UiHelper.dp(this, 6), 0, UiHelper.dp(this, 16));
         container.addView(sub);
 
@@ -673,23 +673,23 @@ public class MainActivity extends Activity {
         discoveredList.setOrientation(LinearLayout.VERTICAL);
 
         TextView discoverBtn = UiHelper.tvButton(
-                this, "Find TrueNAS Server on Wi-Fi (Auto-Discover)", 0xFF1E3A5F, UiHelper.COLOR_BTN_FOCUS, 0, 48);
+                this, "Find Local WebApp on Wi-Fi (Auto-Discover)", 0xFF1E3A5F, UiHelper.COLOR_BTN_FOCUS, 0, 48);
         LinearLayout.LayoutParams dlp = (LinearLayout.LayoutParams) discoverBtn.getLayoutParams();
         dlp.bottomMargin = UiHelper.dp(this, 12);
         discoverBtn.setOnClickListener(v -> {
             discoverBtn.setEnabled(false);
             discoverBtn.setText("Scanning local network...");
             scanStatus.setVisibility(View.VISIBLE);
-            scanStatus.setText("Listening for TrueNAS YouTube Guard WebApp (UDP 8766)...");
+            scanStatus.setText("Listening for YouTube Guard WebApp on Wi-Fi (UDP 8766)...");
             discoveredList.removeAllViews();
             bgExecutor.execute(() -> {
                 List<RemoteClient.DiscoveredServer> found = RemoteClient.discoverServers(2200);
                 handler.post(() -> {
                     if (!inWebAppSetup) return;
                     discoverBtn.setEnabled(true);
-                    discoverBtn.setText("Find TrueNAS Server on Wi-Fi (Auto-Discover)");
+                    discoverBtn.setText("Find Local WebApp on Wi-Fi (Auto-Discover)");
                     if (found.isEmpty()) {
-                        scanStatus.setText("No server found automatically. Enter your TrueNAS IP:8765 below.");
+                        scanStatus.setText("No local server found. Enter your WebApp URL below.");
                     } else {
                         scanStatus.setText("Select a discovered server to pair:");
                         for (RemoteClient.DiscoveredServer srv : found) {
@@ -712,7 +712,7 @@ public class MainActivity extends Activity {
         container.addView(discoveredList);
 
         TextView urlLabel = UiHelper.label(this, 14, Color.WHITE, true);
-        urlLabel.setText("Or enter TrueNAS Server URL / IP (default port 8765):");
+        urlLabel.setText("Or enter WebApp URL / IP (include https:// for cloud):");
         urlLabel.setPadding(0, UiHelper.dp(this, 10), 0, UiHelper.dp(this, 6));
         container.addView(urlLabel);
 
@@ -721,7 +721,7 @@ public class MainActivity extends Activity {
         urlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         urlInput.setTextColor(Color.WHITE);
         urlInput.setHintTextColor(0xFF7B859E);
-        urlInput.setHint("e.g. 192.168.1.50 or http://truenas.local:8765");
+        urlInput.setHint("e.g. https://your-app.vercel.app or 192.168.1.50");
         urlInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         urlInput.setBackground(UiHelper.roundBox(this, 0xFF0E121D, 10, 1, 0x55FFFFFF));
         int inputPad = UiHelper.dp(this, 14);
@@ -744,7 +744,7 @@ public class MainActivity extends Activity {
             disconnectBtn.setOnClickListener(v -> {
                 store.clearRemoteConfig();
                 WatchdogService.refresh(this);
-                Toast.makeText(this, "Disconnected from TrueNAS WebApp", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Disconnected from WebApp", Toast.LENGTH_SHORT).show();
                 showDashboard();
             });
         }
@@ -761,7 +761,7 @@ public class MainActivity extends Activity {
         String normalized = RemoteClient.normalizeBaseUrl(rawUrl);
         if (normalized.isEmpty()) {
             statusLabel.setVisibility(View.VISIBLE);
-            statusLabel.setText("Please enter your TrueNAS server IP or URL.");
+            statusLabel.setText("Please enter your WebApp URL or IP.");
             return;
         }
         String deviceId = store.getOrCreateDeviceId();
@@ -799,7 +799,7 @@ public class MainActivity extends Activity {
         card.setPadding(pad, pad, pad, pad);
 
         TextView title = UiHelper.label(this, 22, Color.WHITE, true);
-        title.setText("Pair With TrueNAS WebApp");
+        title.setText("Pair With WebApp");
         card.addView(title);
 
         TextView sub = UiHelper.label(this, 14, UiHelper.COLOR_TEXT_MUTED, false);
@@ -873,7 +873,7 @@ public class MainActivity extends Activity {
         store.setRemoteConfig(baseUrl, deviceToken);
         WatchdogService.startIfReady(this);
         WatchdogService.syncNow(this);
-        Toast.makeText(this, "Paired with TrueNAS WebApp!", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "Paired with WebApp!", Toast.LENGTH_LONG).show();
         showDashboard();
     }
 

@@ -21,7 +21,7 @@ import android.widget.Toast;
 /**
  * Floating PIN prompt shown over YouTube after the watch limit (or when reopening YouTube while
  * locked). Supports Stealth D-pad arrow PINs, 4-digit numeric PINs, and remote approval from the
- * TrueNAS YouTube Guard WebApp.
+ * YouTube Guard WebApp.
  */
 public class PinPromptActivity extends Activity {
     static final String EXTRA_ALREADY_LOCKED = "already_locked";
@@ -236,7 +236,7 @@ public class PinPromptActivity extends Activity {
         remoteStatusView.setVisibility(View.VISIBLE);
         String err = store.getLastSyncError();
         if (err == null || err.isEmpty()) {
-            remoteStatusView.setText("Waiting for TrueNAS WebApp approval...");
+            remoteStatusView.setText("Waiting for WebApp approval...");
             remoteStatusView.setTextColor(0xFF64B5F6);
         } else {
             remoteStatusView.setText("WebApp offline (" + err + ") — enter PIN");
