@@ -373,6 +373,58 @@ class YouTubeGuardWebTests(unittest.TestCase):
             redis_srv.shutdown()
             redis_srv.server_close()
 
+    def test_tv_list_sorted_online_first(self) -> None:
+        now = server._now()
+        with self.store.lock:
+            self.store.state["tvs"] = {
+                "tv_offline_locked": {
+                    "device_id": "tv_offline_locked",
+                    "device_name": "Alpha Offline Locked",
+                    "token_hash": "h1",
+                    "paired_at": now - 500,
+                    "last_seen": now - 120,
+                    "enabled": True,
+                    "locked": True,
+                    "prompt_visible": True,
+                },
+                "tv_online_idle": {
+                    "device_id": "tv_online_idle",
+                    "device_name": "Zeta Online Idle",
+                    "token_hash": "h2",
+                    "paired_at": now - 500,
+                    "last_seen": now - 5,
+                    "enabled": True,
+                    "locked": False,
+                    "prompt_visible": False,
+                },
+                "tv_online_prompt": {
+                    "device_id": "tv_online_prompt",
+                    "device_name": "Beta Online Prompt",
+                    "token_hash": "h3",
+                    "paired_at": now - 500,
+                    "last_seen": now - 10,
+                    "enabled": True,
+                    "locked": True,
+                    "prompt_visible": True,
+                },
+                "tv_offline_older": {
+                    "device_id": "tv_offline_older",
+                    "device_name": "Always Offline",
+                    "token_hash": "h4",
+                    "paired_at": now - 500,
+                    "last_seen": 0,
+                    "enabled": True,
+                    "locked": False,
+                    "prompt_visible": False,
+                },
+            }
+
+        snap = self.store.get_dashboard_snapshot()
+        self.assertEqual(
+            [t["device_id"] for t in snap["tvs"]],
+            ["tv_online_prompt", "tv_online_idle", "tv_offline_locked", "tv_offline_older"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -582,7 +582,15 @@ class GuardStateStore:
                         for c in tv.get("pending_commands", [])
                     ],
                 })
-            tv_list.sort(key=lambda t: (not t["prompt_visible"], not t["locked"], t["device_name"].lower()))
+            tv_list.sort(
+                key=lambda t: (
+                    not t["online"],
+                    not t["prompt_visible"],
+                    not t["locked"],
+                    -t["last_seen"],
+                    t["device_name"].lower(),
+                )
+            )
 
             pending_pairs = [
                 {
@@ -856,7 +864,12 @@ class DiscoveryResponder(threading.Thread):
         self.http_port = http_port
         self.server_name = server_name
         self._stop = threading.Event()
+        self._ready = threading.Event()
         self.sock: socket.socket | None = None
+
+    def start(self) -> None:
+        super().start()
+        self._ready.wait(timeout=2.0)
 
     def run(self) -> None:
         try:
@@ -867,6 +880,8 @@ class DiscoveryResponder(threading.Thread):
         except OSError as exc:
             print(f"[discovery] UDP port {self.udp_port} unavailable ({exc}); manual IP entry still works.", flush=True)
             return
+        finally:
+            self._ready.set()
 
         payload = json.dumps({
             "service": "youtube-guard-web",
