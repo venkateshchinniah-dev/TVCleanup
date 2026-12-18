@@ -23,6 +23,17 @@ Deploy `YouTubeGuardWeb` to Vercel so you can approve/lock YouTube from any netw
 4. Optional environment variables: `YTG_SERVER_NAME` (default `YouTube Guard Cloud`), `YTG_PASSWORD`.
 5. Deploy! On your Android TV in **YouTube Guard -> Connect TrueNAS WebApp**, enter your `https://<your-project>.vercel.app` URL directly (no LAN discovery needed).
 
+### Automatic CI/CD Deployment (GitHub Actions -> Vercel)
+
+This repository includes `.github/workflows/deploy-youtube-guard-web.yml`, which automatically runs the Python tests and deploys `YouTubeGuardWeb/` to Vercel Production whenever you push changes to `main`:
+
+1. Create your Vercel project (with **Root Directory** set to `YouTubeGuardWeb`, or run `npx vercel link` inside `YouTubeGuardWeb/`).
+2. Add these 3 secrets in **GitHub -> Settings -> Secrets and variables -> Actions**:
+   - `VERCEL_TOKEN` — created at https://vercel.com/account/tokens
+   - `VERCEL_ORG_ID` — from Vercel Team/Account Settings (or `YouTubeGuardWeb/.vercel/project.json`)
+   - `VERCEL_PROJECT_ID` — from Vercel Project **Settings -> General** (or `YouTubeGuardWeb/.vercel/project.json`)
+3. Push to `main` (or trigger **Actions -> Deploy YouTubeGuardWeb to Vercel -> Run workflow**).
+
 ---
 
 ## Deploying on TrueNAS
