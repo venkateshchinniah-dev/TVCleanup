@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Tapo Cam Viewer</string>
+    <string name="live">LIVE</string>
+    <string name="connecting">Connecting to camera…</string>
+    <string name="buffering">Buffering stream…</string>
+    <string name="connection_failed">Unable to connect to camera</string>
+    <string name="retry">Retry</string>
+    <string name="settings">Settings</string>
+    <string name="cameras">Cameras</string>
+    <string name="quality">Quality</string>
+    <string name="aspect_ratio">Aspect Ratio</string>
+</resources>

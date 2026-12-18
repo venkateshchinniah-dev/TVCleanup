@@ -1,0 +1,20 @@
+services:
+  youtube-guard-web:
+    build: .
+    container_name: youtube-guard-web
+    restart: unless-stopped
+    # host network allows UDP auto-discovery (port 8766) from your TV on the LAN.
+    # If you prefer bridge networking, comment out network_mode and uncomment ports below.
+    network_mode: host
+    # ports:
+    #   - "8765:8765"
+    #   - "8766:8766/udp"
+    environment:
+      YTG_PORT: "8765"
+      YTG_DISCOVERY_PORT: "8766"
+      YTG_SERVER_NAME: "TrueNAS YouTube Guard"
+      YTG_DATA_DIR: "/data"
+      # Optional: pre-set the WebApp login password (otherwise set it in browser on first visit)
+      # YTG_PASSWORD: "changeme"
+    volumes:
+      - ./data:/data

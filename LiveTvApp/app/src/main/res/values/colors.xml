@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tv_background">#090A0F</color>
+    <color name="tv_surface">#13141C</color>
+    <color name="tv_surface_focused">#202336</color>
+    <color name="tv_accent">#3B82F6</color>
+    <color name="tv_accent_gold">#FFB800</color>
+    <color name="tv_text_primary">#F3F4F6</color>
+    <color name="tv_text_secondary">#9CA3AF</color>
+    <color name="tv_live_red">#EF4444</color>
+</resources>

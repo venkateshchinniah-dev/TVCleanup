@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">YouTube Guard</string>
+    <string name="channel_name">YouTube Guard Monitor</string>
+    <string name="notif_watching">Monitoring YouTube (%1$s remaining)</string>
+    <string name="notif_idle">YouTube Guard active (%1$d min limit)</string>
+    <string name="notif_paused">YouTube Guard paused</string>
+    <string name="notif_locked">YouTube locked — PIN or WebApp approval required</string>
+</resources>

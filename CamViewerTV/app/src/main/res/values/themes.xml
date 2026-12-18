@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.CamViewerTV" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#FF0A0E17</item>
+        <item name="android:statusBarColor">#FF0A0E17</item>
+        <item name="android:navigationBarColor">#FF0A0E17</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Live TV</string>
+    <string name="category_all">All Channels</string>
+    <string name="category_sports">Sports</string>
+    <string name="category_news">News</string>
+    <string name="category_entertainment">Entertainment</string>
+    <string name="category_favorites">Favorites</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next_channel">Next</string>
+    <string name="prev_channel">Previous</string>
+    <string name="channel_error">Stream unavailable or buffering</string>
+    <string name="retry_connecting">Reconnecting stream...</string>
+    <string name="no_favorites">No favorite channels saved yet. Press star to add.</string>
+</resources>
