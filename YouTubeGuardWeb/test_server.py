@@ -377,6 +377,16 @@ class YouTubeGuardWebTests(unittest.TestCase):
         now = server._now()
         with self.store.lock:
             self.store.state["tvs"] = {
+                "tv_mi_43_offline": {
+                    "device_id": "tv_mi_43_offline",
+                    "device_name": "Mi 43 Inch TV",
+                    "token_hash": "h0",
+                    "paired_at": now - 500,
+                    "last_seen": 0,
+                    "enabled": True,
+                    "locked": False,
+                    "prompt_visible": False,
+                },
                 "tv_offline_locked": {
                     "device_id": "tv_offline_locked",
                     "device_name": "Alpha Offline Locked",
@@ -422,7 +432,13 @@ class YouTubeGuardWebTests(unittest.TestCase):
         snap = self.store.get_dashboard_snapshot()
         self.assertEqual(
             [t["device_id"] for t in snap["tvs"]],
-            ["tv_online_prompt", "tv_online_idle", "tv_offline_locked", "tv_offline_older"],
+            [
+                "tv_mi_43_offline",
+                "tv_online_prompt",
+                "tv_online_idle",
+                "tv_offline_locked",
+                "tv_offline_older",
+            ],
         )
 
 

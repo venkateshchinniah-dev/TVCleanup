@@ -584,6 +584,7 @@ class GuardStateStore:
                 })
             tv_list.sort(
                 key=lambda t: (
+                    "mi 43 inch" not in t["device_name"].lower().replace("-", " "),
                     not t["online"],
                     not t["prompt_visible"],
                     not t["locked"],
