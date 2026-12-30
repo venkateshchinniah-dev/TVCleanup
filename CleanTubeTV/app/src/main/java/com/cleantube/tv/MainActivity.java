@@ -27,6 +27,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
@@ -162,6 +163,10 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
+
         webView.addJavascriptInterface(new CleanTubeBridge(), "CleanTubeBridge");
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && !injectedScript.isEmpty()) {
@@ -289,6 +294,7 @@ public class MainActivity extends Activity {
             if (!injectedScript.isEmpty()) {
                 view.evaluateJavascript(injectedScript, null);
             }
+            CookieManager.getInstance().flush();
             view.requestFocus();
         }
 
@@ -439,6 +445,16 @@ public class MainActivity extends Activity {
         public void setWifiSpeedEnabled(boolean enabled) {
             mainHandler.post(() -> applyWifiSpeedEnabled(enabled, true));
         }
+
+        @JavascriptInterface
+        public void confirmAccountSelection() {
+            mainHandler.post(() -> {
+                if (webView == null || isFinishing()) return;
+                long now = SystemClock.uptimeMillis();
+                webView.dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0));
+                webView.dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0));
+            });
+        }
     }
 
     private void applyWifiSpeedEnabled(boolean enabled, boolean showToast) {
@@ -572,6 +588,7 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.onPause();
         }
+        CookieManager.getInstance().flush();
         super.onPause();
     }
 

@@ -95,6 +95,61 @@
     } catch (e) {}
 
     // -------------------------------------------------------------------------
+    // 0c. Suppress YouTube TV's "Who's watching?" / account picker flag on startup
+    // -------------------------------------------------------------------------
+    function patchEnvFlags(env) {
+        try {
+            if (!env || typeof env !== 'object') return;
+            if (env.flags && typeof env.flags === 'object') {
+                if (env.flags.whos_watching_enabled !== false) {
+                    env.flags.whos_watching_enabled = false;
+                }
+            }
+        } catch (e) {}
+    }
+    try {
+        let ctEnvRef = window.environment;
+        if (ctEnvRef) patchEnvFlags(ctEnvRef);
+        Object.defineProperty(window, 'environment', {
+            configurable: true,
+            enumerable: true,
+            get: function () { return ctEnvRef; },
+            set: function (val) {
+                ctEnvRef = val;
+                patchEnvFlags(ctEnvRef);
+                if (ctEnvRef && typeof ctEnvRef === 'object' && !ctEnvRef.__ctFlagsHooked) {
+                    try {
+                        let ctFlagsRef = ctEnvRef.flags;
+                        Object.defineProperty(ctEnvRef, 'flags', {
+                            configurable: true,
+                            enumerable: true,
+                            get: function () { return ctFlagsRef; },
+                            set: function (fv) {
+                                ctFlagsRef = fv;
+                                patchEnvFlags(ctEnvRef);
+                            }
+                        });
+                        ctEnvRef.__ctFlagsHooked = true;
+                    } catch (e) {}
+                }
+            }
+        });
+    } catch (e) {}
+
+    function patchYtCfg() {
+        try {
+            const cfg = window.ytcfg;
+            if (!cfg) return;
+            const flags = (cfg.data_ && cfg.data_.EXPERIMENT_FLAGS)
+                || (typeof cfg.get === 'function' && cfg.get('EXPERIMENT_FLAGS'));
+            if (flags && typeof flags === 'object') {
+                if (flags.whos_watching_enabled) flags.whos_watching_enabled = false;
+            }
+        } catch (e) {}
+    }
+    patchYtCfg();
+
+    // -------------------------------------------------------------------------
     // 1. State for SponsorBlock & Shorts guard
     // -------------------------------------------------------------------------
     const state = {
@@ -1412,4 +1467,178 @@
         } catch (e) {}
         tick();
     }, 800);
+
+    // -------------------------------------------------------------------------
+    // 10. Startup auto-bypass for YouTube TV's "Who's watching?" account picker
+    //     When multiple accounts/signed-out profiles exist in WebView storage,
+    //     YouTube TV may still show the picker on cold launch even when the
+    //     primary account is already signed in and pre-focused. This skips it
+    //     once at startup while leaving manual "Switch account" untouched.
+    // -------------------------------------------------------------------------
+    const ctBootAt = Date.now();
+    let ctPickerDone = false;
+    let ctPickerAttempts = 0;
+    let ctLastPickerClickAt = 0;
+    let ctPickerCoverTimer = null;
+    let ctPickerInterval = null;
+
+    function showPickerCover() {
+        try {
+            if (document.getElementById('ct-picker-cover')) return;
+            const cover = document.createElement('div');
+            cover.id = 'ct-picker-cover';
+            cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;'
+                + 'background:#090b10;pointer-events:none;';
+            (document.body || document.documentElement).appendChild(cover);
+            if (ctPickerCoverTimer) clearTimeout(ctPickerCoverTimer);
+            ctPickerCoverTimer = setTimeout(hidePickerCover, 2500);
+        } catch (e) {}
+    }
+
+    function hidePickerCover() {
+        try {
+            if (ctPickerCoverTimer) {
+                clearTimeout(ctPickerCoverTimer);
+                ctPickerCoverTimer = null;
+            }
+            const cover = document.getElementById('ct-picker-cover');
+            if (cover) cover.remove();
+        } catch (e) {}
+    }
+
+    function stopPickerWatcher() {
+        ctPickerDone = true;
+        hidePickerCover();
+        if (ctPickerInterval) {
+            clearInterval(ctPickerInterval);
+            ctPickerInterval = null;
+        }
+    }
+
+    function hasVisibleWatchAsGuest() {
+        try {
+            const nodes = document.querySelectorAll('button, ytlr-button-renderer, [role="button"], yt-formatted-string, span, div');
+            for (let i = 0; i < nodes.length; i++) {
+                const el = nodes[i];
+                if (el.children && el.children.length > 3) continue;
+                const txt = (el.textContent || '').trim().toLowerCase();
+                if (txt === 'watch as guest') {
+                    const r = el.getBoundingClientRect();
+                    if (r.width > 40 && r.height > 16) return true;
+                }
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function isAccountPickerScreen() {
+        try {
+            const bodyText = document.body ? (document.body.innerText || '').toLowerCase() : '';
+            if (!bodyText) return false;
+            if (bodyText.indexOf('remove account') !== -1) return false;
+            if (bodyText.indexOf('watch as guest') !== -1 && hasVisibleWatchAsGuest()) {
+                return true;
+            }
+            if ((bodyText.indexOf("who's watching") !== -1 || bodyText.indexOf("who\u2019s watching") !== -1)
+                && bodyText.indexOf('add account') !== -1) {
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function isSafeSignedInFocus(el) {
+        if (!el) return false;
+        const raw = (el.textContent || '').trim().toLowerCase();
+        const aria = (el.getAttribute && (el.getAttribute('aria-label') || '')).trim().toLowerCase();
+        const combined = (raw + ' ' + aria).trim();
+        if (combined === '+') return false;
+        const blocked = [
+            'watch as guest',
+            'add account',
+            'remove account',
+            'settings',
+            'signed out',
+            'sign in',
+            'use youtube signed out',
+            'manage accounts'
+        ];
+        for (let i = 0; i < blocked.length; i++) {
+            if (combined.indexOf(blocked[i]) !== -1) return false;
+        }
+        // If text is empty (e.g. avatar rendered in a sibling node), require a large visible tile
+        if (!combined) {
+            try {
+                const r = el.getBoundingClientRect();
+                return r.width >= 60 && r.height >= 60;
+            } catch (e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function checkStartupAccountPicker() {
+        patchEnvFlags(window.environment);
+        patchYtCfg();
+
+        if (ctPickerDone) return;
+        const now = Date.now();
+        const elapsed = now - ctBootAt;
+        if (elapsed > 25000 || isWatchRoute()) {
+            stopPickerWatcher();
+            return;
+        }
+
+        const video = document.querySelector('video');
+        if (video && !video.paused && !video.ended) {
+            stopPickerWatcher();
+            return;
+        }
+
+        const pickerVisible = isAccountPickerScreen();
+        if (!pickerVisible) {
+            // Once Home feed / guide is up (and picker is gone), finish permanently
+            if (ctPickerAttempts > 0 || document.querySelector('ytlr-shelf-renderer, ytlr-guide-renderer')) {
+                stopPickerWatcher();
+            }
+            return;
+        }
+
+        // Wait for YouTube TV to finish transitioning after a previous confirm click
+        // so we never accidentally press OK on a Home video tile.
+        if (ctPickerAttempts > 0 && now - ctLastPickerClickAt < 2500) {
+            return;
+        }
+
+        // Pick the focused element (preferring .zylon-focus if activeElement is body/generic wrapper)
+        const focused = document.querySelector('.zylon-focus')
+            || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
+        if (!isSafeSignedInFocus(focused)) {
+            if (ctPickerAttempts >= 2) stopPickerWatcher();
+            return;
+        }
+
+        if (ctPickerAttempts >= 2) {
+            stopPickerWatcher();
+            return;
+        }
+
+        ctPickerAttempts++;
+        ctLastPickerClickAt = now;
+        showPickerCover();
+        try {
+            if (window.CleanTubeBridge && typeof window.CleanTubeBridge.confirmAccountSelection === 'function') {
+                window.CleanTubeBridge.confirmAccountSelection();
+            } else if (typeof focused.click === 'function') {
+                focused.click();
+            } else {
+                focused.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+                focused.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+            }
+        } catch (e) {}
+    }
+
+    ctPickerInterval = setInterval(checkStartupAccountPicker, 180);
+    setTimeout(checkStartupAccountPicker, 50);
 })();
