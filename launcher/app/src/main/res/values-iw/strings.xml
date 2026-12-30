@@ -152,4 +152,8 @@
     <string name="clock_format_system">מערכת</string>
     <string name="clock_format_12">12 שעות</string>
     <string name="clock_format_24">24 שעות</string>
+    <string name="top_quick_menu">תפריט</string>
+    <string name="app_enabled_home">%1$s מוצג במסך הבית</string>
+    <string name="app_disabled_home">%1$s מוסתר ממסך הבית</string>
+    <string name="youtube_disabled_android">מושבת בטלוויזיה</string>
 </resources>

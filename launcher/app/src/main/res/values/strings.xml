@@ -159,4 +159,10 @@
     <string name="clock_format_system">System</string>
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
+    <string name="top_quick_menu">Menu</string>
+    <string name="youtube_app_name" translatable="false">YouTube</string>
+    <string name="youtube_music_app_name" translatable="false">YouTube Music</string>
+    <string name="app_enabled_home">%1$s enabled on Home</string>
+    <string name="app_disabled_home">%1$s hidden from Home</string>
+    <string name="youtube_disabled_android">Disabled on TV</string>
 </resources>

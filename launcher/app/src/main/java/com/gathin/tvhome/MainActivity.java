@@ -173,6 +173,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private String heroArtKey;
     /** The focus glow's colour while the cinematic shelf tints it, 0 for plain white glass. */
     private int glassAccent;
+    /** Optional fixed focus highlight colour from config.json focus_color, 0 for default glass. */
+    private int focusColor;
     private int ambientColor = -1;
     private ValueAnimator ambientAnimator;
     /** config.xml glow_snap: the glow takes a new colour in one frame instead of the dip-and-fade. */
@@ -535,7 +537,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         sky = findViewById(R.id.sky);
         sky.setIntensity(cfg.skyIntensity);
         glass = findViewById(R.id.glass);
+        focusColor = cfg.focusColor;
         glass.setStyle(cfg.glassStyle);
+        if (focusColor != 0) glass.setFocusColor(focusColor);
         if (festive) glass.setAccent(festival.accentColor());
         ambient = findViewById(R.id.ambient);
         // The glow is one bitmap, so its alpha can be applied while drawing it. Otherwise every frame of
@@ -877,6 +881,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             libraryFromTopBar = true;   // closing it goes back to this button, not to the pill after the last row
         });
         btnLibraryTop.setVisibility(cfg.libraryButton && cfg.appLibrary ? View.VISIBLE : View.GONE);
+        btnMenuTop = findViewById(R.id.btnMenuTop);
+        btnMenuTop.setOnClickListener(v -> showQuickMenu());
         btnWallpaperShuffle = findViewById(R.id.btnWallpaperShuffle);
         if (btnWallpaperShuffle != null) {
             btnWallpaperShuffle.setVisibility(wallpaperPlayer.canShuffle() ? View.VISIBLE : View.GONE);
@@ -974,9 +980,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnSettings.setOnKeyListener(pillKeys);
         btnReorder.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
+        btnMenuTop.setOnKeyListener(pillKeys);
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
         if (advancedEffects) {
-            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
+            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnMenuTop, btnSettings));
             if (btnWallpaperShuffle != null) pills.add(btnWallpaperShuffle);
             pills.addAll(topAppButtons);
             for (View button : pills) {
@@ -1901,9 +1908,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         glassTargetY = y;
         // Cinematic shelf: the highlight glows in the dock app's colour, plain white in the grid (and on the dock with
         // cinematic_white_focus). app_glow: every tile. In a single row every tile is the dock's kind.
-        boolean coloured = (appGlow || cinematic && !cinematicWhiteFocus && (singleRow || position < COLUMNS)) && !festive;
+        boolean coloured = (appGlow || cinematic && !cinematicWhiteFocus && (singleRow || position < COLUMNS)) && !festive && focusColor == 0;
         int accent = coloured ? adapter.ambientColorAt(position) : 0;
-        if ((cinematic || appGlow) && !festive && accent != glassAccent) {
+        if ((cinematic || appGlow) && !festive && focusColor == 0 && accent != glassAccent) {
             glassAccent = accent;
             glass.setAccent(accent);
         }
@@ -3115,6 +3122,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private ColorStateList wifiNoInternetTint, wifiOfflineTint;
     /** The app library button in the top bar (library_button). */
     private View btnLibraryTop;
+    /** Top-bar quick menu button next to Settings (YouTube / YouTube Music Home toggles). */
+    private View btnMenuTop;
+    private static final String YOUTUBE_PACKAGE = "com.google.android.youtube.tv";
+    private static final String YOUTUBE_MUSIC_PACKAGE = "com.google.android.youtube.tvmusic";
     /** The open library came from that button: closing it returns there instead of scrolling to the grid's end. */
     private boolean libraryFromTopBar;
     /** The open library came from the VPN pill (vpn_pill, no VPN app): closing it returns there while the pill still shows. */
@@ -3744,6 +3755,72 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     // ---- launcher settings and module cards -------------------------------------------------------
+
+    /** Top-bar menu next to Settings with toggles to show or hide YouTube and YouTube Music on Home. */
+    private void showQuickMenu() {
+        View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
+        LinearLayout rows = panel.findViewById(R.id.rows);
+        PopupWindow popup = glassPopup(panel, (int) (240 * density));
+        addAppToggleRow(rows, popup, R.drawable.ic_youtube_toggle,
+                getString(R.string.youtube_app_name), YOUTUBE_PACKAGE);
+        addAppToggleRow(rows, popup, R.drawable.ic_youtube_toggle,
+                getString(R.string.youtube_music_app_name), YOUTUBE_MUSIC_PACKAGE);
+        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        popup.setWidth(Math.max((int) (240 * density), Math.min(panel.getMeasuredWidth(), (int) (360 * density))));
+        dropIn(popup, panel, btnMenuTop, getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START : Gravity.END);
+        rows.getChildAt(0).requestFocus();
+    }
+
+    private void addAppToggleRow(LinearLayout rows, PopupWindow popup, int iconRes, String label, String pkg) {
+        boolean launchable = isPackageLaunchable(pkg);
+        boolean onHome = launchable && adapter.containsPackage(pkg);
+        boolean installed = launchable || isPackageInstalled(pkg);
+        View row = addInputRow(rows, popup, iconRes, label, -1, () -> {
+            if (launchable) {
+                boolean next = !onHome;
+                if (LibraryApps.save(this, pkg, next)) {
+                    reloadApps(false);
+                    Toast.makeText(this,
+                            getString(next ? R.string.app_enabled_home : R.string.app_disabled_home, label),
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, R.string.library_save_failed, Toast.LENGTH_SHORT).show();
+                }
+            } else if (installed) {
+                Intent info = SystemSettings.appInfo(this, pkg);
+                if (info != null) open(info);
+                else Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
+            }
+        });
+        View dot = row.findViewById(R.id.dot);
+        TextView status = row.findViewById(R.id.status);
+        dot.setVisibility(onHome ? View.VISIBLE : View.GONE);
+        status.setVisibility(View.VISIBLE);
+        if (launchable) {
+            status.setText(onHome ? R.string.on : R.string.off);
+        } else if (installed) {
+            status.setText(R.string.youtube_disabled_android);
+        } else {
+            status.setText(R.string.not_available);
+        }
+    }
+
+    private boolean isPackageLaunchable(String pkg) {
+        PackageManager pm = getPackageManager();
+        return pm.getLeanbackLaunchIntentForPackage(pkg) != null
+                || pm.getLaunchIntentForPackage(pkg) != null;
+    }
+
+    private boolean isPackageInstalled(String pkg) {
+        try {
+            getPackageManager().getPackageInfo(pkg, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
 
     /** top_menu: the gear's dropdown, standing in for the Inputs, Wi-Fi and Settings pills. */
     private void showTopMenu() {

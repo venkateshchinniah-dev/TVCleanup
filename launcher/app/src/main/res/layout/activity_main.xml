@@ -509,6 +509,13 @@
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView
+                    android:id="@+id/btnMenuTop"
+                    style="@style/TopButtonIcon"
+                    android:contentDescription="@string/top_quick_menu"
+                    android:drawableStart="@drawable/ic_menu"
+                    android:nextFocusDown="@+id/grid" />
+
+                <TextView
                     android:id="@+id/btnSettings"
                     style="@style/TopButton"
                     android:text="@string/settings"

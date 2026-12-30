@@ -26,9 +26,12 @@ public class GlassView extends View {
     private int glowRgb = 0xFFFFFF;
     /** Glow strength: the white glow stays faint, a coloured one needs more alpha to read as warm light. */
     private int glowAlpha = 0x30;
+    /** Fixed highlight colour (config.json focus_color), 0xAARRGGBB, or 0 for default white glass. */
+    private int focusColor;
     /** glass_style rim or halo: no sheen and no fill, only the crisp rim (and, for halo, a lighter outer glow). */
     private boolean flat;
     private boolean halo;
+    private int lastHeight;
 
     public GlassView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -44,15 +47,22 @@ public class GlassView extends View {
         setLayerType(LAYER_TYPE_HARDWARE, null);
     }
 
-    /** Tints the rim and the outer glow; 0 restores the plain white glass. */
+    /** Sets a fixed vivid highlight colour (0 restores default white glass). */
+    void setFocusColor(int argb) {
+        focusColor = argb == 0 ? 0 : (0xFF000000 | (argb & 0xFFFFFF));
+        applyBaseStyle();
+        if (lastHeight > 0) updateShaders(lastHeight);
+        invalidate();
+    }
+
+    /** Tints the rim and the outer glow; 0 restores the focus colour or plain white glass. */
     void setAccent(int argb) {
         if (argb == 0) {
-            glowRgb = 0xFFFFFF;
-            glowAlpha = 0x30;
-            rim.setColor(0xCCFFFFFF);
+            applyBaseStyle();
         } else {
             glowRgb = argb & 0xFFFFFF;
             glowAlpha = 0x70;
+            rim.setStrokeWidth((flat ? 2f : 1.5f) * density);
             // The rim is the accent lifted towards white, so the edge still reads as glass, not paint.
             int r = (((glowRgb >> 16) & 0xFF) + 255 * 2) / 3, g = (((glowRgb >> 8) & 0xFF) + 255 * 2) / 3,
                     b = ((glowRgb & 0xFF) + 255 * 2) / 3;
@@ -61,11 +71,25 @@ public class GlassView extends View {
         invalidate();
     }
 
+    private void applyBaseStyle() {
+        if (focusColor != 0) {
+            glowRgb = focusColor & 0xFFFFFF;
+            glowAlpha = 0xC8;
+            rim.setColor(0xFF000000 | glowRgb);
+            rim.setStrokeWidth((flat ? 3f : 2.5f) * density);
+        } else {
+            glowRgb = 0xFFFFFF;
+            glowAlpha = 0x30;
+            rim.setColor(0xCCFFFFFF);
+            rim.setStrokeWidth((flat ? 2f : 1.5f) * density);
+        }
+    }
+
     /** One of Config's GLASS_* styles. */
     void setStyle(String style) {
         flat = Config.GLASS_RIM.equals(style) || Config.GLASS_HALO.equals(style);
         halo = Config.GLASS_HALO.equals(style);
-        rim.setStrokeWidth((flat ? 2f : 1.5f) * density);
+        rim.setStrokeWidth((focusColor != 0 ? (flat ? 3f : 2.5f) : (flat ? 2f : 1.5f)) * density);
         invalidate();
     }
 
@@ -77,8 +101,19 @@ public class GlassView extends View {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        fill.setShader(new LinearGradient(0, 0, 0, h, 0x3DFFFFFF, 0x12FFFFFF, Shader.TileMode.CLAMP));
-        specular.setShader(new LinearGradient(0, 0, 0, h * 0.45f, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        lastHeight = h;
+        updateShaders(h);
+    }
+
+    private void updateShaders(int h) {
+        if (focusColor != 0) {
+            int rgb = focusColor & 0xFFFFFF;
+            fill.setShader(new LinearGradient(0, 0, 0, h, 0x22000000 | rgb, 0x06000000 | rgb, Shader.TileMode.CLAMP));
+            specular.setShader(new LinearGradient(0, 0, 0, h * 0.45f, 0x40000000 | rgb, rgb, Shader.TileMode.CLAMP));
+        } else {
+            fill.setShader(new LinearGradient(0, 0, 0, h, 0x3DFFFFFF, 0x12FFFFFF, Shader.TileMode.CLAMP));
+            specular.setShader(new LinearGradient(0, 0, 0, h * 0.45f, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        }
     }
 
     @Override
