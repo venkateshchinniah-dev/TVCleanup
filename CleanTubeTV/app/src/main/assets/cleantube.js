@@ -212,27 +212,59 @@
 
     const SHORTS_RENDERER_KEYS = new Set([
         'reelShelfRenderer',
+        'shortsShelfRenderer',
+        'ytlrShortsShelfRenderer',
         'shortsLockupViewModel',
         'shortsLockupViewModelV2',
         'shortsLockupViewModel-v2',
+        'tvShortsLockupViewModel',
+        'shortsLockupRenderer',
         'reelItemRenderer',
+        'reelTileRenderer',
         'reelPlayerOverlayRenderer',
-        'shortsVideoRenderer'
+        'reelPlayerHeaderRenderer',
+        'shortsPlayerOverlayRenderer',
+        'shortsVideoRenderer',
+        'reelWatchEndpoint'
     ]);
+
+    const SHORTS_TITLE_RE = /^\s*(youtube\s+)?shorts\b|\bshorts\s*$/i;
+    const SHORTS_HASHTAG_RE = /(?:^|\s)#shorts\b/i;
 
     function isShortsString(s) {
         if (typeof s !== 'string') return false;
         const l = s.toLowerCase();
-        return l === 'feshorts' || l === 'shorts' || l.indexOf('/shorts/') !== -1 || l === '/shorts';
+        return l === 'feshorts' || l.indexOf('feshorts') !== -1 || l === 'shorts'
+            || l.indexOf('/shorts/') !== -1 || l === '/shorts' || l.indexOf('/reel/') !== -1;
     }
 
-    function hasShortsEndpoint(obj) {
-        if (!obj || typeof obj !== 'object') return false;
+    function isShortsIconType(val) {
+        if (typeof val !== 'string') return false;
+        const u = val.toUpperCase();
+        return u.indexOf('SHORTS') !== -1 || u === 'REEL' || u.indexOf('REEL_') !== -1;
+    }
+
+    function hasShortsEndpoint(obj, depth) {
+        if (!obj || typeof obj !== 'object' || (depth || 0) > 4) return false;
+        const d = (depth || 0) + 1;
         if (obj.reelWatchEndpoint) return true;
         if (obj.browseEndpoint && isShortsString(obj.browseEndpoint.browseId)) return true;
         if (obj.commandMetadata && obj.commandMetadata.webCommandMetadata) {
             const url = obj.commandMetadata.webCommandMetadata.url;
-            if (typeof url === 'string' && url.toLowerCase().startsWith('/shorts')) return true;
+            if (typeof url === 'string') {
+                const ul = url.toLowerCase();
+                if (ul.startsWith('/shorts') || ul.startsWith('/reel')) return true;
+            }
+        }
+        if (obj.commandExecutorCommand && Array.isArray(obj.commandExecutorCommand.commands)) {
+            for (let i = 0; i < obj.commandExecutorCommand.commands.length; i++) {
+                if (hasShortsEndpoint(obj.commandExecutorCommand.commands[i], d)) return true;
+            }
+        }
+        const nestedCmds = ['clickCommand', 'innertubeCommand', 'endpoint', 'navigationEndpoint', 'onSelectCommand', 'showMiniplayerCommand'];
+        for (let i = 0; i < nestedCmds.length; i++) {
+            const k = nestedCmds[i];
+            if (obj[k] && typeof obj[k] === 'object' && hasShortsEndpoint(obj[k], d)) return true;
         }
         return false;
     }
@@ -260,42 +292,186 @@
 
     function isShortsShelf(obj) {
         if (!obj || typeof obj !== 'object') return false;
-        if (obj.reelShelfRenderer) return true;
+        if (obj.reelShelfRenderer || obj.shortsShelfRenderer || obj.ytlrShortsShelfRenderer) return true;
 
         const checkTitle = (t) => {
+            const txt = extractSimpleText(t).trim();
+            return txt.length > 0 && SHORTS_TITLE_RE.test(txt);
+        };
+        const checkExactTitle = (t) => {
             const txt = extractSimpleText(t).trim().toLowerCase();
-            return txt === 'shorts' || txt === 'youtube shorts';
+            return txt === 'shorts' || txt === 'youtube shorts' || txt === '#shorts';
         };
 
         const shelf = obj.shelfRenderer || obj.richShelfRenderer || obj.tvSurfaceContentRenderer;
         if (shelf && typeof shelf === 'object') {
             if (shelf.isShorts === true) return true;
-            if (checkTitle(shelf.title) || checkTitle(shelf.headerRenderer && shelf.headerRenderer.shelfHeaderRenderer && shelf.headerRenderer.shelfHeaderRenderer.title)) {
-                return true;
+            if (checkTitle(shelf.title)) return true;
+            if (shelf.icon && isShortsIconType(shelf.icon.iconType)) return true;
+            const sh = shelf.headerRenderer && shelf.headerRenderer.shelfHeaderRenderer;
+            if (sh && typeof sh === 'object') {
+                if (checkTitle(sh.title)) return true;
+                if (sh.icon && isShortsIconType(sh.icon.iconType)) return true;
+                if (sh.avatarLockup && (checkTitle(sh.avatarLockup.title) || (sh.avatarLockup.icon && isShortsIconType(sh.avatarLockup.icon.iconType)))) {
+                    return true;
+                }
             }
-            if (shelf.headerRenderer && shelf.headerRenderer.shelfHeaderRenderer) {
-                const sh = shelf.headerRenderer.shelfHeaderRenderer;
-                if (sh.avatarLockup && checkTitle(sh.avatarLockup.title)) return true;
+            const hdr = shelf.header && shelf.header.shelfHeaderRenderer;
+            if (hdr && typeof hdr === 'object') {
+                if (checkTitle(hdr.title)) return true;
+                if (hdr.icon && isShortsIconType(hdr.icon.iconType)) return true;
             }
             if (shelf.endpoint && hasShortsEndpoint(shelf.endpoint)) return true;
         }
 
         if (obj.guideEntryRenderer && typeof obj.guideEntryRenderer === 'object') {
             const g = obj.guideEntryRenderer;
-            if (hasShortsEndpoint(g.navigationEndpoint) || checkTitle(g.formattedTitle) || checkTitle(g.accessibility && g.accessibility.accessibilityData && g.accessibility.accessibilityData.label)) {
+            if (hasShortsEndpoint(g.navigationEndpoint)
+                || (g.icon && isShortsIconType(g.icon.iconType))
+                || checkExactTitle(g.formattedTitle)
+                || checkExactTitle(g.accessibility && g.accessibility.accessibilityData && g.accessibility.accessibilityData.label)) {
                 return true;
             }
         }
 
         if (obj.pivotBarItemRenderer && typeof obj.pivotBarItemRenderer === 'object') {
             const p = obj.pivotBarItemRenderer;
-            if (hasShortsEndpoint(p.navigationEndpoint) || checkTitle(p.title)) return true;
+            if (hasShortsEndpoint(p.navigationEndpoint)
+                || (p.icon && isShortsIconType(p.icon.iconType))
+                || checkExactTitle(p.title)) {
+                return true;
+            }
+        }
+
+        if (obj.tabRenderer && typeof obj.tabRenderer === 'object') {
+            const t = obj.tabRenderer;
+            if (hasShortsEndpoint(t.endpoint)
+                || (t.icon && isShortsIconType(t.icon.iconType))
+                || checkExactTitle(t.title)) {
+                return true;
+            }
         }
 
         if (obj.chipCloudChipRenderer && typeof obj.chipCloudChipRenderer === 'object') {
-            if (checkTitle(obj.chipCloudChipRenderer.text)) return true;
+            if (checkExactTitle(obj.chipCloudChipRenderer.text)
+                || hasShortsEndpoint(obj.chipCloudChipRenderer.navigationEndpoint)) {
+                return true;
+            }
         }
 
+        return false;
+    }
+
+    function isShortsTile(sub, dropMicroClips) {
+        if (!sub || typeof sub !== 'object') return false;
+        if (sub.isShorts === true) return true;
+        if (typeof sub.style === 'string' && sub.style.toUpperCase().indexOf('SHORTS') !== -1) return true;
+        if (typeof sub.contentType === 'string' && sub.contentType.toUpperCase().indexOf('SHORTS') !== -1) return true;
+        if (typeof sub.videoType === 'string' && sub.videoType.toUpperCase().indexOf('SHORTS') !== -1) return true;
+        if (hasShortsEndpoint(sub.onSelectCommand) || hasShortsEndpoint(sub.navigationEndpoint)) return true;
+
+        const hdr = sub.header && sub.header.tileHeaderRenderer;
+        if (hdr && typeof hdr === 'object') {
+            if (typeof hdr.style === 'string' && hdr.style.toUpperCase().indexOf('SHORTS') !== -1) return true;
+            if (hasShortsEndpoint(hdr.onSelectCommand) || hasShortsEndpoint(hdr.navigationEndpoint)) return true;
+        }
+
+        // Check #shorts hashtag in title/headline metadata
+        const titleCandidates = [
+            sub.title,
+            sub.headline,
+            sub.metadata && sub.metadata.tileMetadataRenderer && sub.metadata.tileMetadataRenderer.title
+        ];
+        for (let i = 0; i < titleCandidates.length; i++) {
+            const txt = extractSimpleText(titleCandidates[i]);
+            if (txt && SHORTS_HASHTAG_RE.test(txt)) return true;
+        }
+
+        // Check overlays in sub AND header.tileHeaderRenderer
+        const ovLists = [
+            sub.overlays,
+            sub.thumbnailOverlays,
+            hdr && hdr.thumbnailOverlays
+        ];
+        for (let li = 0; li < ovLists.length; li++) {
+            const list = ovLists[li];
+            if (!Array.isArray(list)) continue;
+            for (let oi = 0; oi < list.length; oi++) {
+                const ov = list[oi];
+                if (!ov || typeof ov !== 'object') continue;
+                const ts = ov.thumbnailOverlayTimeStatusRenderer;
+                if (ts) {
+                    const st = (ts.style || '').toUpperCase();
+                    const tTxt = extractSimpleText(ts.text).trim();
+                    if (st === 'SHORTS' || tTxt.toLowerCase() === 'shorts') return true;
+                    if (ts.icon && isShortsIconType(ts.icon.iconType)) return true;
+                    if (dropMicroClips && st !== 'LIVE' && st !== 'UPCOMING' && isShortDurationText(tTxt)) {
+                        return true;
+                    }
+                }
+                const mb = ov.tileMetadataBadgeRenderer || ov.metadataBadgeRenderer;
+                if (mb) {
+                    const lbl = extractSimpleText(mb.label).trim().toLowerCase();
+                    const st = (mb.style || '').toUpperCase();
+                    if (lbl === 'shorts' || st.indexOf('SHORTS') !== -1) return true;
+                    if (mb.icon && isShortsIconType(mb.icon.iconType)) return true;
+                }
+            }
+        }
+
+        // Check badges & metadata lines for SHORTS badge/icon
+        try {
+            if (Array.isArray(sub.badges)) {
+                for (let i = 0; i < sub.badges.length; i++) {
+                    const br = sub.badges[i] && sub.badges[i].metadataBadgeRenderer;
+                    if (!br) continue;
+                    const st = (br.style || '').toUpperCase();
+                    const lbl = (br.label || '').toLowerCase();
+                    if (st.indexOf('SHORTS') !== -1 || lbl === 'shorts' || (br.icon && isShortsIconType(br.icon.iconType))) {
+                        return true;
+                    }
+                }
+            }
+            const lines = sub.metadata && sub.metadata.tileMetadataRenderer && sub.metadata.tileMetadataRenderer.lines;
+            if (Array.isArray(lines)) {
+                for (let i = 0; i < lines.length; i++) {
+                    const items = lines[i] && lines[i].lineRenderer && lines[i].lineRenderer.items;
+                    if (!Array.isArray(items)) continue;
+                    for (let j = 0; j < items.length; j++) {
+                        const br = items[j] && items[j].lineItemRenderer && items[j].lineItemRenderer.badge && items[j].lineItemRenderer.badge.metadataBadgeRenderer;
+                        if (!br) continue;
+                        const lbl = extractSimpleText(br.label).trim().toLowerCase();
+                        const st = (br.style || '').toUpperCase();
+                        if (lbl === 'shorts' || st.indexOf('SHORTS') !== -1 || (br.icon && isShortsIconType(br.icon.iconType))) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (e) {}
+
+        if (dropMicroClips && sub.lengthText && isShortDurationText(extractSimpleText(sub.lengthText))) {
+            return true;
+        }
+        // Check accessibility label for explicit duration under 60s (e.g. "31 seconds") or "#shorts"
+        if (dropMicroClips) {
+            const a11yCandidates = [
+                sub.accessibility && sub.accessibility.accessibilityData && sub.accessibility.accessibilityData.label,
+                sub.header && sub.header.tileHeaderRenderer && sub.header.tileHeaderRenderer.accessibility && sub.header.tileHeaderRenderer.accessibility.accessibilityData && sub.header.tileHeaderRenderer.accessibility.accessibilityData.label,
+                sub.metadata && sub.metadata.tileMetadataRenderer && sub.metadata.tileMetadataRenderer.accessibility && sub.metadata.tileMetadataRenderer.accessibility.accessibilityData && sub.metadata.tileMetadataRenderer.accessibility.accessibilityData.label
+            ];
+            for (let i = 0; i < a11yCandidates.length; i++) {
+                const lbl = a11yCandidates[i];
+                if (typeof lbl !== 'string' || !lbl) continue;
+                if (SHORTS_HASHTAG_RE.test(lbl)) return true;
+                const ll = lbl.toLowerCase();
+                if (ll.indexOf('live') === -1 && ll.indexOf('upcoming') === -1
+                    && ll.indexOf('minute') === -1 && ll.indexOf('hour') === -1
+                    && /\b([1-5]?\d)\s+seconds?\b/i.test(lbl)) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 
@@ -340,8 +516,12 @@
             }
         } catch (e) {}
 
-        // Skip already-watched videos (>= 85% watched) and <=60s micro-clips (disguised Shorts)
-        const ovLists = [sub.overlays, sub.thumbnailOverlays];
+        // Skip already-watched videos (>= 85% watched)
+        const ovLists = [
+            sub.overlays,
+            sub.thumbnailOverlays,
+            sub.header && sub.header.tileHeaderRenderer && sub.header.tileHeaderRenderer.thumbnailOverlays
+        ];
         for (const list of ovLists) {
             if (!Array.isArray(list)) continue;
             for (const ov of list) {
@@ -350,18 +530,7 @@
                 if (rp && typeof rp.percentDurationWatched === 'number' && rp.percentDurationWatched >= 85) {
                     return true;
                 }
-                const ts = ov.thumbnailOverlayTimeStatusRenderer;
-                if (ts) {
-                    const st = (ts.style || '').toUpperCase();
-                    if (st === 'SHORTS') return true;
-                    if (st !== 'LIVE' && st !== 'UPCOMING' && isShortDurationText(extractSimpleText(ts.text))) {
-                        return true;
-                    }
-                }
             }
-        }
-        if (sub.lengthText && isShortDurationText(extractSimpleText(sub.lengthText))) {
-            return true;
         }
         return false;
     }
@@ -379,7 +548,26 @@
         return null;
     }
 
-    function shouldDropItem(item, seenIds) {
+    function isShelfEmpty(item) {
+        if (item.shelfRenderer && item.shelfRenderer.content) {
+            const c = item.shelfRenderer.content;
+            const lists = [
+                c.horizontalListRenderer && c.horizontalListRenderer.items,
+                c.gridRenderer && c.gridRenderer.items,
+                c.verticalListRenderer && c.verticalListRenderer.items,
+                c.expandedShelfContentsRenderer && c.expandedShelfContentsRenderer.items
+            ];
+            for (let i = 0; i < lists.length; i++) {
+                if (Array.isArray(lists[i]) && lists[i].length === 0) return true;
+            }
+        }
+        if (item.richShelfRenderer && Array.isArray(item.richShelfRenderer.contents) && item.richShelfRenderer.contents.length === 0) {
+            return true;
+        }
+        return false;
+    }
+
+    function shouldDropItem(item, seenIds, filterFeed) {
         if (!item || typeof item !== 'object') return false;
 
         for (const k of Object.keys(item)) {
@@ -416,40 +604,15 @@
         for (const nk of nestedKeys) {
             const sub = item[nk];
             if (sub && typeof sub === 'object') {
-                if (hasShortsEndpoint(sub.onSelectCommand) || hasShortsEndpoint(sub.navigationEndpoint)) {
+                if (isShortsTile(sub, !!filterFeed)) {
                     return true;
                 }
                 if (sub.content && typeof sub.content === 'object') {
-                    if (shouldDropItem(sub.content)) return true;
+                    if (shouldDropItem(sub.content, null, filterFeed)) return true;
                 }
-                // Filter low-signal items (already finished >=85%, members-only, <=60s micro-clips)
+                // Filter low-signal items (already finished >=85%, members-only)
                 if (seenIds && isLowQualityFeedItem(sub)) {
                     return true;
-                }
-                if (sub.metadata && sub.metadata.tileMetadataRenderer && sub.metadata.tileMetadataRenderer.lines) {
-                    // Check overlay badge for SHORTS
-                }
-                if (Array.isArray(sub.overlays)) {
-                    for (const ov of sub.overlays) {
-                        if (ov && ov.thumbnailOverlayTimeStatusRenderer &&
-                            typeof ov.thumbnailOverlayTimeStatusRenderer.style === 'string' &&
-                            ov.thumbnailOverlayTimeStatusRenderer.style.toUpperCase() === 'SHORTS') {
-                            return true;
-                        }
-                        if (ov && ov.tileMetadataBadgeRenderer) {
-                            const lbl = extractSimpleText(ov.tileMetadataBadgeRenderer.label).toLowerCase();
-                            if (lbl === 'shorts') return true;
-                        }
-                    }
-                }
-                if (Array.isArray(sub.thumbnailOverlays)) {
-                    for (const ov of sub.thumbnailOverlays) {
-                        if (ov && ov.thumbnailOverlayTimeStatusRenderer &&
-                            typeof ov.thumbnailOverlayTimeStatusRenderer.style === 'string' &&
-                            ov.thumbnailOverlayTimeStatusRenderer.style.toUpperCase() === 'SHORTS') {
-                            return true;
-                        }
-                    }
                 }
             }
         }
@@ -463,17 +626,13 @@
             }
         }
 
-        // Check if a horizontal shelf contains only Shorts items after filtering
-        const horiz = item.shelfRenderer && item.shelfRenderer.content &&
-                      item.shelfRenderer.content.horizontalListRenderer;
-        if (horiz && Array.isArray(horiz.items) && horiz.items.length === 0) {
-            return true;
-        }
+        // Drop shelves left empty after stripping Shorts/low-quality items
+        if (isShelfEmpty(item)) return true;
 
         return false;
     }
 
-    function cleanObject(obj, depth, seenIds) {
+    function cleanObject(obj, depth, seenIds, filterFeed) {
         if (!obj || typeof obj !== 'object' || depth > 28) return obj;
 
         if (Array.isArray(obj)) {
@@ -481,9 +640,9 @@
             for (let i = 0; i < obj.length; i++) {
                 const el = obj[i];
                 if (el && typeof el === 'object') {
-                    if (shouldDropItem(el, seenIds)) continue;
-                    cleanObject(el, depth + 1, seenIds);
-                    if (shouldDropItem(el, null)) continue;
+                    if (shouldDropItem(el, seenIds, filterFeed)) continue;
+                    cleanObject(el, depth + 1, seenIds, filterFeed);
+                    if (shouldDropItem(el, null, filterFeed)) continue;
                 }
                 obj[write++] = el;
             }
@@ -507,7 +666,7 @@
             }
             const val = obj[key];
             if (val && typeof val === 'object') {
-                cleanObject(val, depth + 1, seenIds);
+                cleanObject(val, depth + 1, seenIds, filterFeed);
             }
         }
         return obj;
@@ -515,34 +674,30 @@
 
     function sanitizeJsonText(text) {
         if (typeof text !== 'string' || text.length < 20) return text;
-        const hasQualitySignals = text.indexOf('percentDurationWatched') !== -1
+        const lower = text.toLowerCase();
+        const hasSignal = lower.indexOf('shorts') !== -1
+            || lower.indexOf('reel') !== -1
+            || text.indexOf('percentDurationWatched') !== -1
             || text.indexOf('MEMBERS_ONLY') !== -1
-            || text.indexOf('watchEndpoint') !== -1;
-        if (!hasQualitySignals &&
-            text.indexOf('adPlacements') === -1 &&
-            text.indexOf('playerAds') === -1 &&
-            text.indexOf('adSlots') === -1 &&
-            text.indexOf('reelShelfRenderer') === -1 &&
-            text.indexOf('shortsLockupViewModel') === -1 &&
-            text.indexOf('reelWatchEndpoint') === -1 &&
-            text.indexOf('FEshorts') === -1 &&
-            text.indexOf('promoted') === -1 &&
-            text.indexOf('tvMastheadRenderer') === -1 &&
-            text.indexOf('SHORTS') === -1 &&
-            text.indexOf('"Shorts"') === -1 &&
-            text.indexOf('ad-free videos with Premium') === -1 &&
-            text.indexOf('YouTube Premium') === -1 &&
-            text.indexOf('no longer fully supports YouTube') === -1) {
+            || text.indexOf('watchEndpoint') !== -1
+            || text.indexOf('adPlacements') !== -1
+            || text.indexOf('playerAds') !== -1
+            || text.indexOf('adSlots') !== -1
+            || text.indexOf('promoted') !== -1
+            || text.indexOf('tvMastheadRenderer') !== -1
+            || text.indexOf('ad-free videos with Premium') !== -1
+            || text.indexOf('YouTube Premium') !== -1
+            || text.indexOf('no longer fully supports YouTube') !== -1;
+        if (!hasSignal) {
             return text;
         }
         try {
             const parsed = JSON.parse(text);
             const hrefLower = (window.location.href || '').toLowerCase();
-            const filterQuality = text.indexOf('shelfRenderer') !== -1
-                && hrefLower.indexOf('history') === -1
-                && hrefLower.indexOf('library') === -1;
-            const seenIds = filterQuality ? new Set() : null;
-            cleanObject(parsed, 0, seenIds);
+            const isLibraryOrHistory = hrefLower.indexOf('history') !== -1 || hrefLower.indexOf('library') !== -1;
+            const filterFeed = !isLibraryOrHistory;
+            const seenIds = (filterFeed && text.indexOf('shelfRenderer') !== -1) ? new Set() : null;
+            cleanObject(parsed, 0, seenIds, filterFeed);
             return JSON.stringify(parsed);
         } catch (e) {
             return text;
@@ -586,6 +741,14 @@
         return body;
     }
 
+    function isShortsBrowseBody(url, body) {
+        if (!url || !body || typeof body !== 'string') return false;
+        const u = String(url).toLowerCase();
+        if (u.indexOf('/youtubei/v1/browse') === -1 && u.indexOf('/youtubei/v1/reel') === -1) return false;
+        const b = body.toLowerCase();
+        return b.indexOf('feshorts') !== -1;
+    }
+
     // -------------------------------------------------------------------------
     // 2. Hook window.fetch
     // -------------------------------------------------------------------------
@@ -593,15 +756,16 @@
     if (origFetch) {
         window.fetch = async function (input, init) {
             const url = (typeof input === 'string') ? input : (input && input.url) || '';
-            if (isAdApiUrl(url)) {
+            const reqBody = init && typeof init.body === 'string' ? init.body : '';
+            if (isAdApiUrl(url) || isShortsBrowseBody(url, reqBody)) {
                 return new Response('{}', {
                     status: 200,
                     headers: { 'Content-Type': 'application/json' }
                 });
             }
-            if (init && typeof init.body === 'string' && String(url).toLowerCase().indexOf('/youtubei/v1/player') !== -1) {
-                const patchedBody = boostPlayerRequestBody(url, init.body);
-                if (patchedBody !== init.body) {
+            if (reqBody && String(url).toLowerCase().indexOf('/youtubei/v1/player') !== -1) {
+                const patchedBody = boostPlayerRequestBody(url, reqBody);
+                if (patchedBody !== reqBody) {
                     init = Object.assign({}, init, { body: patchedBody });
                 }
             }
@@ -612,10 +776,13 @@
                 const text = await clone.text();
                 const cleaned = sanitizeJsonText(text);
                 if (cleaned !== text) {
+                    const headers = new Headers(response.headers);
+                    headers.delete('content-encoding');
+                    headers.delete('content-length');
                     return new Response(cleaned, {
                         status: response.status,
                         statusText: response.statusText,
-                        headers: response.headers
+                        headers: headers
                     });
                 }
             } catch (e) {}
@@ -635,7 +802,8 @@
     XMLHttpRequest.prototype.send = function () {
         const xhr = this;
         const url = xhr.__ctUrl || '';
-        if (isAdApiUrl(url)) {
+        const bodyArg = arguments[0];
+        if (isAdApiUrl(url) || isShortsBrowseBody(url, bodyArg)) {
             try {
                 Object.defineProperty(xhr, 'readyState', { get: () => 4 });
                 Object.defineProperty(xhr, 'status', { get: () => 200 });
@@ -661,13 +829,15 @@
                                 Object.defineProperty(xhr, 'response', { get: () => cleaned });
                             }
                         } else if (xhr.responseType === 'json' && xhr.response) {
-                            cleanObject(xhr.response, 0);
+                            const hrefLower = (window.location.href || '').toLowerCase();
+                            const filterFeed = hrefLower.indexOf('history') === -1 && hrefLower.indexOf('library') === -1;
+                            cleanObject(xhr.response, 0, null, filterFeed);
                         }
                     } catch (e) {}
                 }
             }, true);
         }
-        return origSend.call(this, boostPlayerRequestBody(url, arguments[0]));
+        return origSend.call(this, boostPlayerRequestBody(url, bodyArg));
     };
 
     // -------------------------------------------------------------------------
@@ -740,9 +910,11 @@
         const style = document.createElement('style');
         style.id = 'cleantube-style';
         style.textContent = `
-            /* Modern dark video canvas instead of gray blank box while buffering */
+            /* Modern dark video canvas instead of gray blank box while buffering,
+               with a subtle GPU color-matrix punch tweak for SDR WebView playback. */
             video {
                 background: #090b10 !important;
+                filter: contrast(1.08) saturate(1.15) brightness(1.01);
             }
             html, body {
                 background: #090b10 !important;
@@ -903,6 +1075,13 @@
             ytlr-reel-shelf-renderer,
             ytlr-shorts-shelf-renderer,
             ytlr-shorts-lockup-renderer,
+            ytlr-reel-item-renderer,
+            ytlr-shorts-player-overlay-renderer,
+            [overlay-style="SHORTS"],
+            [thumbnail-style="SHORTS"],
+            ytlr-tile-renderer[style*="SHORTS" i],
+            ytlr-tile-renderer[data-style*="SHORTS" i],
+            a[href*="/shorts"],
             ytd-display-ad-renderer,
             ytd-promoted-sparkles-web-renderer,
             ytd-in-feed-ad-layout-renderer,
@@ -1067,11 +1246,71 @@
                 }
             } catch (e) {}
             try {
-                const guideLabels = document.querySelectorAll('ytlr-guide-entry-renderer, [role="tab"]');
+                if (window.ytInitialData && typeof window.ytInitialData === 'object') {
+                    cleanObject(window.ytInitialData, 0, null, true);
+                }
+            } catch (e) {}
+            try {
+                const guideLabels = document.querySelectorAll('ytlr-guide-entry-renderer, [role="tab"], ytlr-chip-cloud-chip-renderer');
                 for (let i = 0; i < guideLabels.length; i++) {
                     const el = guideLabels[i];
-                    if ((el.textContent || '').trim().toLowerCase() === 'shorts') {
+                    const txt = (el.textContent || '').trim().toLowerCase();
+                    const aria = (el.getAttribute && (el.getAttribute('aria-label') || '')).trim().toLowerCase();
+                    if (txt === 'shorts' || txt === 'youtube shorts' || aria === 'shorts' || aria === 'youtube shorts') {
                         el.style.display = 'none';
+                    }
+                }
+            } catch (e) {}
+            try {
+                const shelves = document.querySelectorAll('ytlr-shelf-renderer');
+                for (let i = 0; i < shelves.length; i++) {
+                    const sh = shelves[i];
+                    const hdr = sh.querySelector('ytlr-shelf-header, h1, h2, .ytlr-shelf-header__title, yt-formatted-string');
+                    const hTxt = hdr ? (hdr.textContent || '').trim() : '';
+                    if (hTxt && SHORTS_TITLE_RE.test(hTxt)) {
+                        sh.style.display = 'none';
+                        if (sh.parentElement && sh.parentElement.tagName === 'DIV') {
+                            sh.parentElement.style.display = 'none';
+                        }
+                    }
+                }
+            } catch (e) {}
+            try {
+                const hrefLower = (window.location.href || '').toLowerCase();
+                const isLibraryOrHistory = hrefLower.indexOf('history') !== -1 || hrefLower.indexOf('library') !== -1;
+                const tiles = document.querySelectorAll('ytlr-tile-renderer');
+                for (let i = 0; i < tiles.length; i++) {
+                    const tile = tiles[i];
+                    if (tile.style && tile.style.display === 'none') continue;
+                    const wrap = tile.parentElement && tile.parentElement.style && tile.parentElement.style.display === 'inline-block' ? tile.parentElement : tile;
+                    const txt = (tile.textContent || '');
+                    if (SHORTS_HASHTAG_RE.test(txt)) {
+                        wrap.style.display = 'none';
+                        continue;
+                    }
+                    const hdr = tile.querySelector('ytlr-tile-header-renderer, ytlr-thumbnail-details') || tile;
+                    const overlays = hdr.querySelectorAll('[overlay-style="SHORTS"], [style*="SHORTS" i], ytlr-thumbnail-overlay-time-status-renderer, ytlr-tile-metadata-badge-renderer, span, div');
+                    let hideTile = false;
+                    for (let j = 0; j < overlays.length; j++) {
+                        const ov = overlays[j];
+                        if (ov.children && ov.children.length > 0) continue;
+                        const ot = (ov.textContent || '').trim();
+                        if (!ot || ot.length > 10) continue;
+                        const ol = ot.toLowerCase();
+                        if (ol === 'shorts') {
+                            hideTile = true;
+                            break;
+                        }
+                        if (!isLibraryOrHistory && isShortDurationText(ot)) {
+                            const tLower = txt.toLowerCase();
+                            if (tLower.indexOf('live') === -1 && tLower.indexOf('upcoming') === -1) {
+                                hideTile = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (hideTile) {
+                        wrap.style.display = 'none';
                     }
                 }
             } catch (e) {}

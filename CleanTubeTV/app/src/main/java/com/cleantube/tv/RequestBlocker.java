@@ -37,6 +37,8 @@ public final class RequestBlocker {
         "/youtubei/v1/player/ad_break",
         "/youtubei/v1/reel/reel_watch_sequence",
         "/youtubei/v1/reel/reel_item_watch",
+        "/youtubei/v1/reel",
+        "browseid=feshorts",
         "/get_midroll_info",
         "/generate_204?ad",
         "/shorts/"
